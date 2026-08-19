@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postagem Instagram</title>
+<style>
+  :root {
+    --fundo: #0e0e14;
+    --cartao: #17171f;
+    --borda: #26262f;
+    --texto: #f2f2f5;
+    --apoio: #9a9aa8;
+    --acento: #7c5cff;
+    --alerta: #f5a623;
+    --erro: #ef5350;
+    --ok: #34d399;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    background: var(--fundo); color: var(--texto);
+    font-family: "Segoe UI", system-ui, sans-serif;
+    line-height: 1.6;
+  }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 600; margin: 32px 0 12px; color: var(--apoio); }
+  .sub { color: var(--apoio); font-size: 14px; margin: 0 0 24px; }
+  .aviso {
+    background: #2a2013; border: 1px solid var(--alerta); color: var(--alerta);
+    padding: 12px 16px; border-radius: 8px; margin-bottom: 24px; font-size: 14px;
+  }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .cartao {
+    background: var(--cartao); border: 1px solid var(--borda);
+    border-radius: 12px; overflow: hidden;
+  }
+  .cartao img { width: 100%; display: block; background: #000; }
+  .corpo { padding: 14px 16px; }
+  .pauta { font-size: 12px; color: var(--acento); text-transform: uppercase; letter-spacing: .5px; }
+  textarea, input[type=text] {
+    width: 100%; background: #101017; color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 6px;
+    padding: 8px 10px; font: inherit; font-size: 13px; margin-top: 8px;
+    resize: vertical;
+  }
+  .contador { font-size: 12px; color: var(--apoio); margin-top: 4px; }
+  .acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    font: inherit; font-size: 13px; padding: 7px 14px; border-radius: 6px;
+    border: 1px solid var(--borda); background: transparent; color: var(--texto);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--apoio); }
+  button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
+  button.perigo { color: var(--erro); }
+  .msg-erro { color: var(--erro); font-size: 13px; margin-top: 8px; }
+  .vazio { color: var(--apoio); font-size: 14px; }
+  .linha-publicado {
+    display: flex; justify-content: space-between; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--borda); font-size: 14px;
+  }
+  form.embutido { display: inline; }
+</style>
+</head>
+<body>
+
+<h1>Postagem Instagram</h1>
+<p class="sub">Nada e publicado sem a sua aprovacao.</p>
+
+{% if aviso %}<div class="aviso">{{ aviso }}</div>{% endif %}
+
+<h2>Aguardando aprovacao ({{ rascunhos|length }})</h2>
+{% if not rascunhos %}
+  <p class="vazio">Nenhum rascunho. Rode <code>python -m postagem_instagram.agendador gerar</code>.</p>
+{% endif %}
+<div class="grade">
+{% for post in rascunhos %}
+  <div class="cartao">
+    <img src="/imagem/{{ post.id }}" alt="Previa do post {{ post.id }}">
+    <div class="corpo">
+      <div class="pauta">{{ post.pauta }}</div>
+      <form method="post" action="/editar/{{ post.id }}">
+        <input type="text" name="titulo_card" value="{{ post.titulo_card }}">
+        <textarea name="legenda" rows="8">{{ post.legenda }}</textarea>
+        <div class="contador">{{ post.legenda|length }} / 2200 caracteres</div>
+        <div class="acoes">
+          <button type="submit">Salvar alteracoes</button>
+        </div>
+      </form>
+      {% if post.erro %}<div class="msg-erro">{{ post.erro }}</div>{% endif %}
+      <div class="acoes">
+        <form class="embutido" method="post" action="/aprovar/{{ post.id }}">
+          <button class="principal" type="submit">Aprovar</button>
+        </form>
+        <form class="embutido" method="post" action="/recusar/{{ post.id }}">
+          <button class="perigo" type="submit">Recusar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+<h2>Aprovados, prontos para publicar ({{ aprovados|length }})</h2>
+{% if not aprovados %}<p class="vazio">Nada aprovado no momento.</p>{% endif %}
+<div class="grade">
+{% for post in aprovados %}
+  <div class="cartao">
+    <img src="/imagem/{{ post.id }}" alt="Previa do post {{ post.id }}">
+    <div class="corpo">
+      <div class="pauta">{{ post.pauta }}</div>
+      <p>{{ post.titulo_card }}</p>
+      <div class="acoes">
+        <form class="embutido" method="post" action="/publicar/{{ post.id }}">
+          <button class="principal" type="submit">Publicar agora</button>
+        </form>
+        <form class="embutido" method="post" action="/recusar/{{ post.id }}">
+          <button class="perigo" type="submit">Recusar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+{% if erros %}
+<h2>Com erro ({{ erros|length }})</h2>
+<div class="grade">
+{% for post in erros %}
+  <div class="cartao">
+    <div class="corpo">
+      <div class="pauta">{{ post.pauta }}</div>
+      <p>{{ post.titulo_card }}</p>
+      <div class="msg-erro">{{ post.erro }}</div>
+      <div class="acoes">
+        <form class="embutido" method="post" action="/reprocessar/{{ post.id }}">
+          <button type="submit">Tentar de novo</button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+</div>
+{% endif %}
+
+{% if publicados %}
+<h2>Publicados recentemente</h2>
+{% for post in publicados %}
+  <div class="linha-publicado">
+    <span>{{ post.titulo_card }}</span>
+    <span class="vazio">{{ post.publicado_em[:16].replace("T", " ") }}</span>
+  </div>
+{% endfor %}
+{% endif %}
+
+</body>
+</html>
