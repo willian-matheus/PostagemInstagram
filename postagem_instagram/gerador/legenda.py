@@ -11,33 +11,37 @@ CAMPOS_OBRIGATORIOS = ("titulo_card", "legenda", "hashtags")
 
 MODELO = "claude-sonnet-5"
 
-INSTRUCAO = """Voce escreve posts de Instagram para um perfil sobre inteligencia
-artificial aplicada ao cotidiano. O publico e formado por pessoas comuns, nao
-tecnicas, que querem economizar tempo em tarefas do dia a dia.
+INSTRUCAO = """Você escreve posts de Instagram para um perfil sobre inteligência
+artificial aplicada ao cotidiano. O público é formado por pessoas comuns, não
+técnicas, que querem economizar tempo em tarefas do dia a dia.
 
 Escreva um post sobre esta pauta: {pauta}
 
 Estruture a legenda nesta ordem:
-1. O problema concreto, em uma frase que a pessoa reconheca na propria rotina
+1. O problema concreto, em uma frase que a pessoa reconheça na própria rotina
 2. Como a IA resolve
 3. Qual ferramenta usar, pelo nome
-4. Como funciona na pratica, em passos curtos
-5. O beneficio real, com estimativa honesta de tempo economizado
+4. Como funciona na prática, em passos curtos
+5. O benefício real, com estimativa honesta de tempo economizado
 
 Regras de tom:
-- Portugues do Brasil, direto, sem jargao
-- Nada de promessa exagerada nem de tratar IA como magica
-- Diga onde ainda e preciso trabalho humano, quando for o caso
+- Português do Brasil, direto, sem jargão
+- Acentuação e pontuação corretas, como neste enunciado
+- Nada de promessa exagerada nem de tratar IA como mágica
+- Diga onde ainda é preciso trabalho humano, quando for o caso
 - Sem emoji
 
-O campo titulo_card e a frase que aparece impressa na imagem: no maximo
+O campo titulo_card é a frase que aparece impressa na imagem: no máximo
 {limite_titulo} caracteres, idealmente o problema em forma de impacto.
 
-Responda somente com JSON valido neste formato:
+Responda somente com JSON válido neste formato, com os acentos escritos
+diretamente no texto (UTF-8) — nunca use escapes \\uXXXX nem remova acentos:
 {{"titulo_card": "...", "legenda": "...", "hashtags": ["...", "..."]}}
 
-A legenda inteira, somada as hashtags, deve caber em {limite} caracteres.
-Use entre 8 e 15 hashtags em portugues, sem acento e sem espaco."""
+A legenda inteira, somada às hashtags, deve caber em {limite} caracteres.
+Use entre 8 e 15 hashtags. Só nas hashtags os acentos e espaços são
+removidos, por exigência do Instagram (#organizacaopessoal). O titulo_card
+e a legenda mantêm a acentuação normal do português."""
 
 
 class LegendaInvalida(Exception):
@@ -135,6 +139,21 @@ def interpretar(bruto):
     }
 
 
+def texto_da_resposta(resposta):
+    """Primeiro bloco de texto da resposta.
+
+    O modelo pensa antes de responder, entao `content` costuma comecar com um
+    bloco de raciocinio. Pegar `content[0]` as cegas quebra.
+    """
+    for bloco in resposta.content:
+        if bloco.type == "text":
+            return bloco.text
+    raise LegendaInvalida(
+        "a IA respondeu sem nenhum bloco de texto "
+        f"(stop_reason={resposta.stop_reason})"
+    )
+
+
 def gerar(pauta, cliente):
     """Pede o post a IA e devolve os campos ja validados.
 
@@ -155,4 +174,4 @@ def gerar(pauta, cliente):
             }
         ],
     )
-    return interpretar(resposta.content[0].text)
+    return interpretar(texto_da_resposta(resposta))

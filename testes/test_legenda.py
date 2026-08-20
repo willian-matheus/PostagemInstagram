@@ -96,3 +96,57 @@ def test_titulo_do_card_muito_longo_e_rejeitado():
         legenda.interpretar(
             '{"titulo_card": "%s", "legenda": "L", "hashtags": []}' % longo.strip()
         )
+
+
+class BlocoFalso:
+    def __init__(self, tipo, texto=""):
+        self.type = tipo
+        self.text = texto
+
+
+class RespostaFalsa:
+    def __init__(self, blocos, stop_reason="end_turn"):
+        self.content = blocos
+        self.stop_reason = stop_reason
+
+
+class ClienteFalso:
+    """Imita anthropic.Anthropic sem fazer chamada de rede."""
+
+    def __init__(self, resposta):
+        self.resposta = resposta
+        self.messages = self
+
+    def create(self, **kwargs):
+        self.kwargs = kwargs
+        return self.resposta
+
+
+JSON_VALIDO = '{"titulo_card": "T", "legenda": "L", "hashtags": ["ia"]}'
+
+
+def test_gerar_ignora_o_bloco_de_raciocinio_e_le_o_texto():
+    """O modelo pensa antes de responder; content[0] nao e o texto."""
+    cliente = ClienteFalso(
+        RespostaFalsa([BlocoFalso("thinking"), BlocoFalso("text", JSON_VALIDO)])
+    )
+
+    resultado = legenda.gerar("uma pauta", cliente)
+
+    assert resultado["titulo_card"] == "T"
+    assert resultado["hashtags"] == ["#ia"]
+
+
+def test_gerar_funciona_quando_a_resposta_vem_so_com_texto():
+    cliente = ClienteFalso(RespostaFalsa([BlocoFalso("text", JSON_VALIDO)]))
+
+    assert legenda.gerar("uma pauta", cliente)["legenda"] == "L"
+
+
+def test_gerar_da_erro_claro_quando_nao_vem_texto_nenhum():
+    cliente = ClienteFalso(
+        RespostaFalsa([BlocoFalso("thinking")], stop_reason="max_tokens")
+    )
+
+    with pytest.raises(legenda.LegendaInvalida, match="max_tokens"):
+        legenda.gerar("uma pauta", cliente)
